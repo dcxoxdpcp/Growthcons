@@ -7,7 +7,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 
-const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-opus-5-5';
+// Sonnet por costo; CLAUDE_MODEL permite cambiarlo sin tocar el código (p. ej. claude-opus-5-5).
+const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-5-5';
 // Un solo modelo; "tier" solo cambia el esfuerzo (rápido para la conversación, medio para evaluar).
 const EFFORT: Record<string, 'low' | 'medium' | 'high'> = { quick: 'low', default: 'medium', complex: 'high' };
 const MAX_INPUT_CHARS = 60_000;

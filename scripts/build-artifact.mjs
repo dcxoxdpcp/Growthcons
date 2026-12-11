@@ -10,7 +10,7 @@ const outDir = 'dist-artifact';
 execSync(`npx vite build --outDir ${outDir}/build --emptyOutDir`, {
   stdio: 'inherit',
   // Claude vía la capacidad "sample" del visor (hay que publicar con capabilities: {sample: {}}).
-  env: { ...process.env, VITE_AI_PROVIDER: 'claude-artifact', VITE_DISABLE_DOWNLOADS: '1' },
+  env: { ...process.env, VITE_AI_PROVIDER: 'claude-artifact', VITE_DISABLE_DOWNLOADS: '1', VITE_BENCHMARK: '1' },
 });
 
 const assets = join(outDir, 'build', 'assets');

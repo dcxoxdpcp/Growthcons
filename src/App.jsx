@@ -11,6 +11,9 @@ import { evaluateProposal, optimizeProposal, SUCCESS_THRESHOLD } from './game/ev
 import AnalyzerView from './features/analyzer/AnalyzerView.jsx';
 import ObjectionSimulator from './game/ObjectionSimulator.jsx';
 import PracticeView from './features/practice/PracticeView.jsx';
+import BenchmarkView from './benchmark/BenchmarkView.jsx';
+
+const BENCHMARK = import.meta.env.VITE_BENCHMARK === '1';
 import { pickInitialObjection } from './game/objections.js';
 
 // --- CONFIGURACIÓN Y CONSTANTES ---
@@ -418,6 +421,11 @@ export default function App() {
       <button onClick={() => setView('practice')} className="-mt-6 mb-10 px-8 py-4 rounded-full border border-blue-500/40 bg-blue-500/10 text-blue-400 hover:bg-blue-500 hover:text-white transition-all font-black uppercase text-[10px] tracking-[0.3em] flex items-center gap-3">
         <GraduationCap size={16} /> Entrenamiento libre
       </button>
+      {BENCHMARK && (
+        <button onClick={() => setView('benchmark')} className="-mt-6 mb-10 px-6 py-3 rounded-full border border-amber-500/40 text-amber-400 hover:bg-amber-500 hover:text-black transition-all font-black uppercase text-[10px] tracking-[0.3em]">
+          Prueba de calidad del modelo
+        </button>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-6xl w-full">
         {NICHES.map(n => (
           <button key={n.id} onClick={() => { setPlayer({...player, niche: n, tutorialFinished: false}); setView('dashboard'); setTutorialStep(0); }} className="group p-8 bg-slate-900/50 border border-slate-800 rounded-[3rem] hover:border-blue-500 transition-all text-left backdrop-blur-md">
@@ -529,6 +537,7 @@ export default function App() {
         <AnalyzerView onBack={() => setView(player.niche ? 'dashboard' : 'onboarding')} onPractice={practiceAnalyzedLead} onTrainObjections={trainObjections} />
       )}
 
+      {view === 'benchmark' && <BenchmarkView onBack={() => setView('onboarding')} />}
       {(view === 'practice' || objectionSession?.context === 'practice') && (
         // Se mantiene montado durante la conversación para no perder el escenario al volver.
         <div className={view === 'practice' ? '' : 'hidden'}>

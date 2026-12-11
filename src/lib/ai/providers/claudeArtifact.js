@@ -2,7 +2,10 @@
 // Usa la capacidad "sample" del visor: la página consulta a Claude con la cuenta de quien la abre,
 // sin clave de API ni servidor propio. La primera llamada pide permiso al usuario.
 // Contrato: { id, label, isAvailable(), generateJSON(opts), generateText(opts) }.
-// opts: { system, user, tier?: 'quick'|'default'|'complex' } — "temperature" no aplica aquí.
+// opts: { system, user, tier?: 'quick'|'default'|'complex' } — "temperature" no aplica aquí;
+// tier fija el esfuerzo: quick = bajo (conversación), default = medio (evaluaciones).
+
+import { parseJSONLoose } from '../json.js';
 
 const ERROR_MESSAGES = {
   not_granted: 'No se dio permiso a esta página para usar Claude. Recarga la página y acepta el permiso.',
@@ -38,34 +41,43 @@ function getSample() {
 
 const toAIError = (e) => (e instanceof AIError ? e : new AIError(e?.code || 'upstream_error'));
 
+// Modelo elegido: Sonnet (más económico que Opus). Si la cuenta de quien abre la página no puede
+// usarlo, el visor responde con el nivel de modelo (modelTier) sin error; lastCall lo registra.
+export const MODEL = 'claude-sonnet-5-5';
+const EFFORT = { quick: 'low', default: 'medium', complex: 'high' };
+export let lastCall = null; // { model, tier, ms } de la última llamada (para la prueba de calidad)
+
 // No hay "system prompt" controlable: las instrucciones van al inicio de la entrada.
 const buildInput = (system, user) => `${system}\n\n---\n\n${user}`;
 
-async function generateJSON({ system, user, tier = 'default' }) {
+async function run({ system, user, tier = 'default' }) {
   const sample = await getSample();
   if (!sample) throw new AIError('unavailable');
+  const t0 = Date.now();
   try {
     // cache:false — "Generar" y "Regenerar" deben producir siempre una respuesta nueva.
-    return await sample.json(buildInput(system, user), { modelTier: tier, cache: false });
+    const r = await sample(buildInput(system, user), { model: MODEL, modelTier: tier, effort: EFFORT[tier] || 'medium', cache: false });
+    lastCall = { model: r.modelApplied || `nivel ${r.modelTierApplied}`, tier, ms: Date.now() - t0, truncated: r.truncated };
+    return r.text;
   } catch (e) {
     throw toAIError(e);
   }
 }
 
-async function generateText({ system, user, tier = 'default' }) {
-  const sample = await getSample();
-  if (!sample) throw new AIError('unavailable');
+async function generateJSON(opts) {
+  const text = await run(opts);
   try {
-    const { text } = await sample(buildInput(system, user), { modelTier: tier, cache: false });
-    return text;
-  } catch (e) {
-    throw toAIError(e);
+    return parseJSONLoose(text);
+  } catch {
+    throw new AIError('invalid_json');
   }
 }
+
+const generateText = (opts) => run(opts);
 
 export default {
   id: 'claude-artifact',
-  label: 'Claude',
+  label: 'Claude Sonnet',
   isAvailable: async () => (await getSample()) !== null,
   generateJSON,
   generateText,
