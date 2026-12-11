@@ -4,12 +4,13 @@ import {
   Briefcase, ChevronRight, AlertCircle, Trophy, Coffee, CheckCircle, RefreshCw, 
   Sparkles, ArrowRight, Skull, Star, Users, ShieldAlert, UserPlus, Coins, 
   PieChart, Megaphone, Globe, Crown, Building2, Rocket, Target, BarChart3, HelpCircle, X,
-  Info, Wand2, Swords
+  Info, Wand2, Swords, GraduationCap
 } from 'lucide-react';
 import { NICHES, FRAMEWORKS, FRAMEWORK_DEFINITIONS, FRAMEWORK_PLACEHOLDERS } from './game/constants.js';
 import { evaluateProposal, optimizeProposal, SUCCESS_THRESHOLD } from './game/evaluation.js';
 import AnalyzerView from './features/analyzer/AnalyzerView.jsx';
 import ObjectionSimulator from './game/ObjectionSimulator.jsx';
+import PracticeView from './features/practice/PracticeView.jsx';
 import { pickInitialObjection } from './game/objections.js';
 
 // --- CONFIGURACIÓN Y CONSTANTES ---
@@ -19,6 +20,7 @@ const TUTORIAL_STEPS = [
   { id: 'stats', title: 'Recursos Críticos', content: 'La ⚡ Energía limita tus acciones diarias. El 💰 Capital es tu éxito. La 🧠 Autoridad desbloquea tratos de élite.', target: 'stats' },
   { id: 'sales', title: 'El Motor de Ventas', content: 'Usa "Sales" para encontrar leads. Deberás atacar el dolor raíz usando frameworks profesionales.', target: 'sales' },
   { id: 'analyzer', title: 'Analizador de Negocio', content: 'Describe cualquier negocio real y el equipo Logos armará la propuesta completa: diagnóstico, oferta, narrativa, copy y marca personal. Luego practica el cierre con ese mismo negocio.', target: 'analyzer' },
+  { id: 'practice', title: 'Entrenamiento Libre', content: 'Describe cualquier situación de venta, escribe tu respuesta y el tutor te califica. Abre su recomendación para ver respuestas de ejemplo con AIDA, PAS, StoryBrand y más.', target: 'practice' },
   { id: 'holding', title: 'Gestión de Holding', content: 'Aquí verás tus clientes. Si no los operas, su satisfacción bajará y perderás el contrato.', target: 'holding' },
   { id: 'cycle', title: 'El Ciclo Diario', content: 'Cuando agotes tu energía, cierra el ciclo para cobrar retainers y dividendos.', target: 'coffee' }
 ];
@@ -203,8 +205,14 @@ export default function App() {
     setView('objections');
   };
 
+  const conversePractice = (lead, objection) => {
+    setObjectionSession({ lead, objection, context: 'practice' });
+    setView('objections');
+  };
+
   const finishObjectionSim = ({ won, xp }) => {
     const { lead, context } = objectionSession;
+    if (context === 'practice') return; // práctica libre: sin XP ni clientes
     const rescued = context === 'game' && won && !lead.alreadyClosed;
     setPlayer(prev => ({
       ...prev,
@@ -219,6 +227,10 @@ export default function App() {
   };
 
   const exitObjectionSim = () => {
+    if (objectionSession?.context === 'practice') {
+      setObjectionSession(null);
+      return setView('practice');
+    }
     const fromAnalysis = objectionSession?.context === 'training' || objectionSession?.lead?.fromAnalysis;
     setObjectionSession(null);
     setAiFeedback(null);
@@ -403,6 +415,9 @@ export default function App() {
       <button onClick={() => setView('analyzer')} className="mb-10 px-8 py-4 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-black transition-all font-black uppercase text-[10px] tracking-[0.3em] flex items-center gap-3">
         <Wand2 size={16} /> ¿Tienes un negocio real? Analízalo
       </button>
+      <button onClick={() => setView('practice')} className="-mt-6 mb-10 px-8 py-4 rounded-full border border-blue-500/40 bg-blue-500/10 text-blue-400 hover:bg-blue-500 hover:text-white transition-all font-black uppercase text-[10px] tracking-[0.3em] flex items-center gap-3">
+        <GraduationCap size={16} /> Entrenamiento libre
+      </button>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-6xl w-full">
         {NICHES.map(n => (
           <button key={n.id} onClick={() => { setPlayer({...player, niche: n, tutorialFinished: false}); setView('dashboard'); setTutorialStep(0); }} className="group p-8 bg-slate-900/50 border border-slate-800 rounded-[3rem] hover:border-blue-500 transition-all text-left backdrop-blur-md">
@@ -474,9 +489,10 @@ export default function App() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <NavBtn id="sales" icon={<Send />} label="Sales" onClick={generateNewLead} disabled={player.energy < 3} color="blue" />
                 <NavBtn id="analyzer" icon={<Wand2 />} label="Analizar" onClick={() => setView('analyzer')} color="gold" />
+                <NavBtn id="practice" icon={<GraduationCap />} label="Práctica" onClick={() => setView('practice')} color="blue" />
                 <NavBtn icon={<Settings />} label="Skills" onClick={() => setView('skills')} color="purple" />
                 <NavBtn id="holding" icon={<Briefcase />} label="Holding" onClick={() => setView('workstation')} badge={player.clients.length} color="green" />
                 <NavBtn icon={<UserPlus />} label="Team" onClick={() => setView('staff')} color="yellow" />
@@ -511,6 +527,13 @@ export default function App() {
 
       {view === 'analyzer' && (
         <AnalyzerView onBack={() => setView(player.niche ? 'dashboard' : 'onboarding')} onPractice={practiceAnalyzedLead} onTrainObjections={trainObjections} />
+      )}
+
+      {(view === 'practice' || objectionSession?.context === 'practice') && (
+        // Se mantiene montado durante la conversación para no perder el escenario al volver.
+        <div className={view === 'practice' ? '' : 'hidden'}>
+          <PracticeView onBack={() => setView(player.niche ? 'dashboard' : 'onboarding')} onConverse={conversePractice} />
+        </div>
       )}
 
       {view === 'objections' && objectionSession && (

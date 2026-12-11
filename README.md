@@ -12,6 +12,13 @@ npm run dev
 
 Sin clave, el analizador y el evaluador usan el **modo demo**, con plantillas locales y una rúbrica heurística. La clave queda en el navegador, así que en producción hay que poner un proxy o backend delante.
 
+## Secciones
+
+- **Sales**: simulador de propuestas con leads del juego.
+- **Analizar**: describe un negocio real y obtén diagnóstico, oferta, narrativa, copy y marca personal.
+- **Práctica (Entrenamiento libre)**: describe cualquier escenario de venta, responde y recibe nota, recomendación del tutor y respuestas de ejemplo por metodología.
+- **Objeciones**: conversación en vivo con un cliente escéptico.
+
 ## Probar desde el teléfono (con Claude)
 
 `npm run build:artifact` empaqueta la app en un único HTML (`dist-artifact/growth-tutor.html`) que se publica como página privada de claude.ai con la capacidad `sample` (`capabilities: {sample: {}}`). En esa versión la IA es **Claude**, a través del visor de claude.ai y con la cuenta de quien abre la página: no necesita clave de API. La primera vez se pide permiso. Fuera de claude.ai el botón de IA se desactiva y se usa el modo demo. Esa versión oculta "Exportar .md" porque la página bloquea las descargas.

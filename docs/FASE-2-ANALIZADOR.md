@@ -53,7 +53,7 @@
 | Prioridad | Funcionalidad | Origen | Impacto / esfuerzo |
 |---|---|---|---|
 | ✅ | **Simulador de objeciones en vivo** — implementado (ver §4) | Copy + Estrategia | Alto / medio |
-| P1 | **Reescribe y compara**: reescribir solo las frases marcadas y ver el delta por criterio | Copy | Alto / bajo |
+| ✅ | **Reescribe y compara**: reintentos con delta por criterio (en Entrenamiento libre) | Copy | Alto / bajo |
 | P1 | **Auditoría de perfil**: pegar la bio y 3 publicaciones de un dueño y recibir diagnóstico de autoridad | Redes | Alto / bajo |
 | P1 | **Hook Duel**: 5 hooks contra reloj, puntuados por la IA | Redes | Alto / bajo |
 | P2 | **Discovery obligatorio** si la confianza del diagnóstico es < 60: el jugador debe hacer preguntas SPIN antes de proponer | Estrategia | Alto / medio |
@@ -85,3 +85,17 @@ Las especificaciones completas de cada especialista están en `docs/especialista
 | **Entrenar objeciones** | Analizador de Negocio; se elige entre las objeciones reales del análisis y las genéricas (precio, tiempo, confianza, necesidad, autoridad, competencia) | Gratis | XP |
 
 XP de la sesión: suma de las notas / 10, más 20 si se gana. Si el CEO deja en visto (GHOSTED), no hay objeción que responder.
+
+## 5. Entrenamiento libre (implementado)
+
+Sección de práctica sin XP, accesible desde la pantalla principal ("Práctica") y desde el inicio.
+
+1. **Escenario** en texto libre (quién vende qué a quién), con ejemplos de un toque y dictado por voz cuando la página corre en claude.ai.
+2. **Momento** (primer contacto, objeción, seguimiento, cierre) y **canal** (en persona, llamada, WhatsApp, email). El canal fija el largo esperado.
+3. **Lo que dice el cliente**: lo escribe el usuario o lo propone el tutor (obligatorio en "Objeción").
+4. **Respuesta del usuario** → nota 0-100 y veredicto visibles al instante.
+5. Botón **"Recomendación del tutor"**: desglose por criterio, fortalezas, mejoras, comentario frase por frase, comentario del tutor e idea central, y 2-3 respuestas de ejemplo con las metodologías que mejor encajan, cada una dividida en sus pasos. Un selector genera el ejemplo con cualquier otra metodología.
+6. **Reintentar** (compara notas por criterio entre intentos), **Continuar como conversación** (abre el simulador de objeciones con el cliente del escenario) y **Nuevo escenario**.
+7. **Historial y progreso** en localStorage: nota media por momento y criterio más débil.
+
+Rúbricas: objeción = validar / aislar / reencuadrar / avanzar (25 c/u); resto = estructura 20, dolor 20, especificidad 15, siguiente paso 15, enfoque en el cliente 10, tono y largo 10, credibilidad 10. La nota siempre es la suma de los criterios (se recalcula en la app). La evaluación y la recomendación se piden en paralelo para que la nota llegue antes. Código: `src/features/practice/`.

@@ -4,10 +4,10 @@ import {
   STAGES, MAX_TURNS, WIN_RESISTANCE, startingResistance, evaluateObjectionTurn, applyTurn, sessionXp, objectionOptions,
 } from './objections.js';
 
-const ResistanceBar = ({ value }) => (
+const ResistanceBar = ({ value, who = 'CEO' }) => (
   <div className="space-y-2">
     <div className="flex justify-between text-[10px] font-black uppercase tracking-[0.3em]">
-      <span className="text-slate-500">Resistencia del CEO</span>
+      <span className="text-slate-500">Resistencia del {who}</span>
       <span className={value <= WIN_RESISTANCE ? 'text-green-400' : value >= 75 ? 'text-red-400' : 'text-amber-400'}>{value}/100</span>
     </div>
     <div className="relative h-3 bg-slate-800 rounded-full overflow-hidden">
@@ -49,7 +49,7 @@ const TurnScore = ({ evaluation }) => (
  * Props:
  *  - lead: lead del simulador (puede venir del analizador, con brief.objeciones)
  *  - initialObjection: { text, tipo } | null  (null => el jugador elige, modo entrenamiento)
- *  - context: 'game' | 'training'
+ *  - context: 'game' | 'training' | 'practice' (práctica libre: sin XP)
  *  - onFinish({ won, xp, turns })  se llama una sola vez al terminar
  *  - onExit()
  */
@@ -63,6 +63,7 @@ export default function ObjectionSimulator({ lead, initialObjection, context = '
   const [busy, setBusy] = useState(false);
   const [showTips, setShowTips] = useState(true);
   const finished = useRef(false);
+  const who = lead?.persona ? 'Cliente' : 'CEO';
   const endRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [messages]);
@@ -105,7 +106,7 @@ export default function ObjectionSimulator({ lead, initialObjection, context = '
           <ChevronRight className="rotate-180" size={20} /> {status === 'playing' && turns.length > 0 ? 'Rendirse' : 'Salir'}
         </button>
         <div className="px-6 py-2 bg-amber-500/10 rounded-full border border-amber-500/20 text-amber-400 text-[10px] font-black uppercase tracking-[0.4em] flex items-center gap-2">
-          <Swords size={14} /> {context === 'training' ? 'Entrenamiento de objeciones' : 'Objeción en vivo'}
+          <Swords size={14} /> {context === 'game' ? 'Objeción en vivo' : context === 'practice' ? 'Conversación de práctica' : 'Entrenamiento de objeciones'}
         </div>
       </div>
 
@@ -130,19 +131,19 @@ export default function ObjectionSimulator({ lead, initialObjection, context = '
           </div>
         ) : (
           <>
-            <ResistanceBar value={resistance} />
+            <ResistanceBar value={resistance} who={who} />
 
             <div className="space-y-4">
               {messages.map((m, i) => (
                 <div key={i} className={`flex ${m.role === 'ceo' ? 'justify-start' : 'justify-end'}`}>
                   <div className={`max-w-[90%] ${m.role === 'ceo' ? '' : 'w-full'}`}>
-                    <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-1 ${m.role === 'ceo' ? 'text-amber-400' : 'text-blue-400 text-right'}`}>{m.role === 'ceo' ? 'CEO' : `Tú · turno ${messages.slice(0, i + 1).filter((x) => x.role === 'closer').length}`}</p>
+                    <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-1 ${m.role === 'ceo' ? 'text-amber-400' : 'text-blue-400 text-right'}`}>{m.role === 'ceo' ? who : `Tú · turno ${messages.slice(0, i + 1).filter((x) => x.role === 'closer').length}`}</p>
                     <div className={`p-5 rounded-[1.5rem] text-sm leading-relaxed ${m.role === 'ceo' ? 'bg-black/60 border border-amber-500/20 italic text-slate-200' : 'bg-blue-600/10 border border-blue-500/20 text-white'}`}>{m.text}</div>
                     {m.evaluation && <TurnScore evaluation={m.evaluation} />}
                   </div>
                 </div>
               ))}
-              {busy && <div className="flex items-center gap-3 text-slate-500 text-xs"><RefreshCw className="animate-spin" size={14} /> El CEO está pensando...</div>}
+              {busy && <div className="flex items-center gap-3 text-slate-500 text-xs"><RefreshCw className="animate-spin" size={14} /> El {who.toLowerCase()} está pensando...</div>}
               <div ref={endRef} />
             </div>
 
@@ -178,7 +179,7 @@ export default function ObjectionSimulator({ lead, initialObjection, context = '
                 {status === 'won' ? <Trophy size={40} className="mx-auto text-green-400" /> : <Skull size={40} className="mx-auto text-red-400" />}
                 <h3 className="text-3xl font-black text-white uppercase italic tracking-tighter">{status === 'won' ? 'Objeción superada' : 'Trato perdido'}</h3>
                 <p className="text-sm text-slate-400">
-                  {turns.length} respuesta(s) · nota media {avg}/100 · +{xp} XP
+                  {turns.length} respuesta(s) · nota media {avg}/100{context === 'practice' ? '' : ` · +${xp} XP`}
                   {context === 'game' && status === 'won' && !lead?.alreadyClosed && ' · Cliente añadido al Holding'}
                 </p>
                 {status === 'lost' && <p className="text-xs text-slate-500 flex items-center justify-center gap-2"><ShieldAlert size={14} /> Revisa la etapa con menor puntuación de cada turno e inténtalo con otro lead.</p>}

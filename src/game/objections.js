@@ -117,7 +117,7 @@ export function localTurnEvaluation(reply, objection) {
 function systemPrompt(lead, resistance) {
   const brief = lead?.brief ? `\nContexto real del negocio: ${JSON.stringify(lead.brief)}` : '';
   return `Juegas dos papeles a la vez.
-1) Eres el CEO de "${lead?.nicheName}" (facturación ${lead?.intel?.revenue}). Tu dolor: "${lead?.activePain}". Eres ocupado, escéptico y hablas coloquial (español latinoamericano). Tu resistencia actual a comprar es ${resistance}/100.${brief}
+1) Eres ${lead?.persona || `el CEO de "${lead?.nicheName}" (facturación ${lead?.intel?.revenue}). Tu dolor: "${lead?.activePain}"`}. Eres ocupado, escéptico y hablas coloquial (español latinoamericano). Tu resistencia actual a comprar es ${resistance}/100.${brief}
 2) Eres un coach senior de ventas que puntúa la respuesta del closer a la objeción con esta estructura (0-25 cada etapa):
 - validar: empatiza sin darle la razón al miedo ni ponerse a la defensiva.
 - aislar: confirma que es la única traba ("aparte de eso, ¿hay algo más?").
