@@ -9,12 +9,16 @@
 // El resto de la app (analizador, evaluador del simulador) solo usa las funciones de este archivo.
 import gemini from './providers/gemini.js';
 import claudeArtifact from './providers/claudeArtifact.js';
+import claudeServer from './providers/claudeServer.js';
+import { SAAS_ENABLED } from '../supabase.js';
 
 // gemini: llamada directa a la API de Google (desarrollo local con VITE_GEMINI_API_KEY).
 // claude-artifact: Claude a través del visor de claude.ai (versión publicada como página).
-const PROVIDERS = { gemini, 'claude-artifact': claudeArtifact };
+// claude-server: Claude a través de la función "ai" de Supabase (versión para empresas).
+const PROVIDERS = { gemini, 'claude-artifact': claudeArtifact, 'claude-server': claudeServer };
 
-const DEFAULT_PROVIDER = import.meta.env?.VITE_AI_PROVIDER || 'gemini';
+// Con Supabase configurado, la IA va siempre por el servidor salvo que se indique otra cosa.
+const DEFAULT_PROVIDER = import.meta.env?.VITE_AI_PROVIDER || (SAAS_ENABLED ? 'claude-server' : 'gemini');
 
 export function getProvider(id = DEFAULT_PROVIDER) {
   const provider = PROVIDERS[id];

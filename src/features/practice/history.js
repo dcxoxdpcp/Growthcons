@@ -33,6 +33,13 @@ export function deletePractice(id) {
   return next;
 }
 
+/** Almacén local (este navegador). La versión para empresas usa uno en Supabase con la misma forma. */
+export const localPracticeStore = {
+  load: async () => loadPractice(),
+  upsert: async (session) => { upsertPractice(session); },
+  remove: async (id) => { deletePractice(id); },
+};
+
 export const bestScore = (session) => Math.max(0, ...session.attempts.map((a) => a.evaluation.score));
 
 /** Progreso: nota media por momento (mejor intento de cada escenario) y criterio más débil. */

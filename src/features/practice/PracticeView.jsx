@@ -7,7 +7,7 @@ import {
   MOMENTS, CHANNELS, EXAMPLE_SCENARIOS, criteriaFor, levelFromScore,
   generateClientLine, evaluatePractice, recommend, exampleWith, practiceToLead, practiceObjection,
 } from './practice.js';
-import { loadPractice, upsertPractice, deletePractice, bestScore, progressSummary } from './history.js';
+import { localPracticeStore, bestScore, progressSummary } from './history.js';
 import { copyToClipboard } from '../analyzer/exportMarkdown.js';
 import { FRAMEWORKS } from '../../game/constants.js';
 import { providerLabel, DEFAULT_MODE, isAIAvailable } from '../../lib/ai/index.js';
@@ -326,13 +326,14 @@ function HistoryPanel({ list, onOpen, onDelete }) {
  * Entrenamiento libre.
  * Props: onBack(), onConverse(lead, objection) abre el simulador de objeciones con este escenario.
  */
-export default function PracticeView({ onBack, onConverse }) {
+export default function PracticeView({ onBack, onConverse, exercise = null, context = '', store = localPracticeStore, backLabel = 'Volver' }) {
   const [mode, setMode] = useState(DEFAULT_MODE);
   const [aiAvailable, setAiAvailable] = useState(true);
-  const [scenario, setScenario] = useState('');
-  const [moment, setMoment] = useState('primer_contacto');
-  const [channel, setChannel] = useState('presencial');
-  const [clientLine, setClientLine] = useState('');
+  const [scenario, setScenario] = useState(exercise?.scenario || '');
+  const [moment, setMoment] = useState(exercise?.moment || 'primer_contacto');
+  const [channel, setChannel] = useState(exercise?.channel || 'presencial');
+  const [clientLine, setClientLine] = useState(exercise?.clientLine || '');
+  const [saveError, setSaveError] = useState('');
   const [reply, setReply] = useState('');
   const [session, setSession] = useState(null);
   const [phase, setPhase] = useState('edit'); // edit | result
@@ -345,7 +346,7 @@ export default function PracticeView({ onBack, onConverse }) {
   const [extraLoading, setExtraLoading] = useState(null);
   const [showTutor, setShowTutor] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [history, setHistory] = useState(loadPractice);
+  const [history, setHistory] = useState([]);
   const [elapsed, setElapsed] = useState(0);
   const sessionRef = useRef(null);
   const topRef = useRef(null);
@@ -353,6 +354,17 @@ export default function PracticeView({ onBack, onConverse }) {
   useEffect(() => {
     isAIAvailable().then((ok) => { setAiAvailable(ok); if (!ok) setMode('demo'); });
   }, []);
+  useEffect(() => {
+    let alive = true;
+    store.load().then((list) => { if (alive) setHistory(list); }, (e) => setSaveError(`No se pudo cargar tu historial (${e.message}).`));
+    return () => { alive = false; };
+  }, [store]);
+
+  // Entrada común para evaluar, recomendar y generar ejemplos.
+  const inputOf = (s, replyText) => ({
+    scenario: s.scenario, moment: s.moment, channel: s.channel, clientLine: s.clientLine,
+    goal: s.goal, frameworks: s.frameworks, context, reply: replyText,
+  });
 
   const busy = evaluating || recLoading;
   useEffect(() => {
@@ -365,7 +377,10 @@ export default function PracticeView({ onBack, onConverse }) {
   const commit = (next) => {
     sessionRef.current = next;
     setSession(next);
-    if (next.attempts.length) setHistory(upsertPractice(next));
+    if (next.attempts.length) {
+      setHistory((list) => [next, ...list.filter((s) => s.id !== next.id)]);
+      store.upsert(next).then(() => setSaveError(''), (e) => setSaveError(`No se pudo guardar en tu historial (${e.message}).`));
+    }
   };
   const updateAttempt = (sessionId, index, patch) => {
     const cur = sessionRef.current;
@@ -396,8 +411,12 @@ export default function PracticeView({ onBack, onConverse }) {
     if (!canSubmit) return;
     const base = locked
       ? sessionRef.current
-      : { id: newId(), date: new Date().toISOString(), scenario: scenario.trim(), moment, channel, clientLine: clientLine.trim(), attempts: [] };
-    const input = { scenario: base.scenario, moment: base.moment, channel: base.channel, clientLine: base.clientLine, reply: reply.trim() };
+      : {
+        id: newId(), date: new Date().toISOString(), scenario: scenario.trim(), moment, channel, clientLine: clientLine.trim(), attempts: [],
+        // Si nació de un ejercicio del rubro y el usuario no cambió el escenario, se guarda el vínculo.
+        ...(exercise && scenario.trim() === exercise.scenario ? { exerciseId: exercise.id, goal: exercise.goal, frameworks: exercise.frameworks } : {}),
+      };
+    const input = inputOf(base, reply.trim());
     const previous = base.attempts[base.attempts.length - 1];
     sessionRef.current = base;
     setSession(base);
@@ -424,7 +443,7 @@ export default function PracticeView({ onBack, onConverse }) {
     const index = cur.attempts.length - 1;
     const a = cur.attempts[index];
     setExtraLoading(frameworkId);
-    const ex = await exampleWith(frameworkId, { scenario: cur.scenario, moment: cur.moment, channel: cur.channel, clientLine: cur.clientLine, reply: a.reply }, { mode });
+    const ex = await exampleWith(frameworkId, inputOf(cur, a.reply), { mode });
     updateAttempt(cur.id, index, (att) => ({ extra: { ...(att.extra || {}), [frameworkId]: ex } }));
     setExtraLoading(null);
   };
@@ -440,8 +459,8 @@ export default function PracticeView({ onBack, onConverse }) {
     setSession(null);
     setPhase('edit');
     setReply('');
-    setClientLine('');
-    setScenario('');
+    setClientLine(exercise?.clientLine || '');
+    setScenario(exercise?.scenario || '');
     setShowTutor(false);
   };
 
@@ -476,7 +495,7 @@ export default function PracticeView({ onBack, onConverse }) {
     const cur = sessionRef.current;
     const index = cur.attempts.length - 1;
     setRecPending((n) => n + 1);
-    const recommendation = await recommend({ scenario: cur.scenario, moment: cur.moment, channel: cur.channel, clientLine: cur.clientLine, reply: cur.attempts[index].reply }, { mode });
+    const recommendation = await recommend(inputOf(cur, cur.attempts[index].reply), { mode });
     updateAttempt(cur.id, index, () => ({ recommendation }));
     setRecPending((n) => n - 1);
   };
@@ -488,7 +507,7 @@ export default function PracticeView({ onBack, onConverse }) {
     <div ref={topRef} className="max-w-3xl mx-auto space-y-8 animate-in slide-in-from-bottom duration-700 text-slate-200">
       <div className="flex justify-between items-center gap-3">
         <button onClick={onBack} className="text-slate-600 hover:text-white font-black text-[10px] uppercase tracking-[0.4em] flex items-center gap-3">
-          <ChevronRight className="rotate-180" size={20} /> Volver
+          <ChevronRight className="rotate-180" size={20} /> {backLabel}
         </button>
         <button onClick={() => setShowHistory((v) => !v)} disabled={evaluating} className={`px-4 py-2 rounded-full border text-[10px] font-black uppercase tracking-widest flex items-center gap-2 disabled:opacity-30 ${showHistory ? 'border-blue-500 text-white' : 'border-slate-700 text-slate-400'}`}>
           <History size={14} /> Historial {history.length > 0 && `(${history.length})`}
@@ -496,11 +515,17 @@ export default function PracticeView({ onBack, onConverse }) {
       </div>
 
       <div className="space-y-2">
-        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white flex items-center gap-3"><GraduationCap className="text-blue-500" size={34} /> Entrenamiento libre</h2>
-        <p className="text-sm text-slate-400">Describe cualquier situación de venta, escribe lo que responderías y el tutor te califica. Después abre su recomendación para ver respuestas de ejemplo con distintas metodologías.</p>
+        <h2 className="text-4xl font-black uppercase italic tracking-tighter text-white flex items-center gap-3"><GraduationCap className="text-blue-500" size={34} /> {exercise ? exercise.title : 'Entrenamiento libre'}</h2>
+        {exercise ? (
+          <p className="text-sm text-blue-200 bg-blue-500/5 border border-blue-500/20 rounded-2xl p-3"><Target size={14} className="inline mr-1 text-blue-400" /> <b>Objetivo:</b> {exercise.goal}</p>
+        ) : (
+          <p className="text-sm text-slate-400">Describe cualquier situación de venta, escribe lo que responderías y el tutor te califica. Después abre su recomendación para ver respuestas de ejemplo con distintas metodologías.</p>
+        )}
+        {context && <p className="text-[11px] text-slate-500">El tutor usa el perfil de tu empresa para evaluar y para escribir los ejemplos.</p>}
+        {saveError && <p className="text-[11px] text-red-400">{saveError}</p>}
       </div>
 
-      {showHistory && <HistoryPanel list={history} onOpen={openFromHistory} onDelete={(id) => setHistory(deletePractice(id))} />}
+      {showHistory && <HistoryPanel list={history} onOpen={openFromHistory} onDelete={(id) => { setHistory((l) => l.filter((s) => s.id !== id)); store.remove(id).catch(() => {}); }} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex p-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-black uppercase tracking-widest">
@@ -522,7 +547,7 @@ export default function PracticeView({ onBack, onConverse }) {
           <Section n="1" title="Escenario" right={<MicButton onText={appendText(setScenario)} />}>
             <textarea value={scenario} onChange={(e) => setScenario(e.target.value)} rows={3} className={field}
               placeholder="Quién vende qué y a quién. Ej.: Asesor de soldadura industrial especializada visita al encargado de mantenimiento de una planta de alimentos." />
-            {!scenario && (
+            {!scenario && !exercise && (
               <div className="flex flex-wrap gap-2">
                 {EXAMPLE_SCENARIOS.map((ex, i) => (
                   <button key={i} onClick={() => applyExample(ex)} className="text-left text-[11px] px-3 py-2 rounded-2xl border border-slate-800 text-slate-400 hover:border-blue-500 hover:text-white max-w-full">
@@ -594,8 +619,8 @@ export default function PracticeView({ onBack, onConverse }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <button onClick={retry} disabled={evaluating} className="p-4 rounded-[1.5rem] border border-purple-500/40 text-purple-300 hover:bg-purple-500/10 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-30"><Repeat size={14} /> Reintentar</button>
-            <button onClick={() => onConverse(practiceToLead(session), practiceObjection(session))} disabled={evaluating} className="p-4 rounded-[1.5rem] border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-30"><MessagesSquare size={14} /> Continuar como conversación</button>
-            <button onClick={reset} disabled={evaluating} className="p-4 rounded-[1.5rem] border border-slate-700 text-slate-300 hover:bg-slate-800 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-30"><Plus size={14} /> Nuevo escenario</button>
+            <button onClick={() => onConverse(practiceToLead(session, context), practiceObjection(session), session)} disabled={evaluating} className="p-4 rounded-[1.5rem] border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-30"><MessagesSquare size={14} /> Continuar como conversación</button>
+            <button onClick={reset} disabled={evaluating} className="p-4 rounded-[1.5rem] border border-slate-700 text-slate-300 hover:bg-slate-800 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-30"><Plus size={14} /> {exercise ? 'Empezar de nuevo' : 'Nuevo escenario'}</button>
           </div>
           <p className="text-[11px] text-slate-600 text-center">El entrenamiento libre no da XP: es práctica pura.</p>
         </div>
