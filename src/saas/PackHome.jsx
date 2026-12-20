@@ -1,14 +1,14 @@
 import React from 'react';
 import { MessageSquare, Swords, ChevronRight, Building2, CheckCircle2 } from 'lucide-react';
-import { MOMENTS, CHANNELS } from '../features/practice/practice.js';
+import { MOMENTS, CHANNELS, levelFromScore, PASS_SCORE } from '../features/practice/practice.js';
 import { FRAMEWORKS } from '../game/constants.js';
 
 const DIFF_TONE = { Baja: 'text-green-400', Media: 'text-amber-400', Alta: 'text-orange-400', Experto: 'text-red-400' };
 const momentLabel = (id) => MOMENTS.find((m) => m.id === id)?.label || id;
 const channelLabel = (id) => CHANNELS.find((c) => c.id === id)?.label || id;
 const fwName = (id) => FRAMEWORKS.find((f) => f.id === id)?.name || id;
-// Aprobado: nota 70+ en práctica o al menos una conversación ganada.
-const isPassed = (p) => !!p && (p.best >= 70 || p.wins > 0);
+// Aprobado: nivel "Sólida" o más en práctica, o al menos una conversación ganada.
+const isPassed = (p) => !!p && (p.best >= PASS_SCORE || p.wins > 0);
 
 function ExerciseCard({ ex, buyer, progress, onOpen }) {
   const done = isPassed(progress);
@@ -19,7 +19,7 @@ function ExerciseCard({ ex, buyer, progress, onOpen }) {
         <p className="font-black text-white leading-snug">{ex.title}</p>
         {progress ? (
           <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-black ${done ? 'text-green-400' : 'text-amber-400'}`}>
-            {done && <CheckCircle2 size={14} />} {progress.best}
+            {done && <CheckCircle2 size={14} />} {levelFromScore(progress.best).label}
           </span>
         ) : <ChevronRight size={18} className="shrink-0 text-slate-600 group-hover:text-blue-400" />}
       </div>

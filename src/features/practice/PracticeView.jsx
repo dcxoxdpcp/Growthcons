@@ -4,7 +4,7 @@ import {
   GraduationCap, ChevronDown, Repeat, MessagesSquare, Plus, Target, AlertCircle, TrendingUp, TrendingDown,
 } from 'lucide-react';
 import {
-  MOMENTS, CHANNELS, EXAMPLE_SCENARIOS, criteriaFor, levelFromScore,
+  MOMENTS, CHANNELS, EXAMPLE_SCENARIOS, criteriaFor, levelFromScore, LEVELS,
   generateClientLine, evaluatePractice, recommend, exampleWith, practiceToLead, practiceObjection,
 } from './practice.js';
 import { localPracticeStore, bestScore, progressSummary } from './history.js';
@@ -116,31 +116,51 @@ function Section({ n, title, children, right }) {
   );
 }
 
+// Escalera de 5 niveles con el actual resaltado.
+function LevelLadder({ index }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-5 gap-1">
+        {LEVELS.map((l, i) => <div key={l.label} className={`h-2 rounded-full ${i <= index ? BAR[LEVELS[index].tone] : 'bg-slate-800'} ${i === index ? 'ring-2 ring-white/30' : ''}`} />)}
+      </div>
+      <div className="grid grid-cols-5 gap-1 text-[8px] sm:text-[9px] uppercase font-black tracking-wider text-center leading-tight">
+        {LEVELS.map((l, i) => <span key={l.label} className={i === index ? 'text-white' : 'text-slate-600'}>{l.label}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function levelChange(curr, prev) {
+  if (!prev) return null;
+  const a = levelFromScore(prev.evaluation.score), b = levelFromScore(curr.evaluation.score);
+  if (b.index > a.index) return { up: true, text: `Subiste de ${a.label} a ${b.label}` };
+  if (b.index < a.index) return { up: false, text: `Bajaste de ${a.label} a ${b.label}` };
+  return { up: null, text: `Mismo nivel que el intento anterior` };
+}
+
 function ScoreCard({ attempt, previous }) {
   const e = attempt.evaluation;
   const lvl = levelFromScore(e.score);
-  const delta = previous ? e.score - previous.evaluation.score : null;
+  const change = levelChange(attempt, previous);
   return (
     <div className={`p-6 rounded-[2rem] border ${TONES[lvl.tone]} space-y-4`}>
-      <div className="flex items-center gap-5">
-        <div className="text-center shrink-0">
-          <p className="text-5xl font-black text-white leading-none">{e.score}</p>
-          <p className="text-[10px] text-slate-500 font-black tracking-widest mt-1">/ 100</p>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">Tu nivel</p>
+          {e.origin === 'demo' && <Pill tone="amber">demo</Pill>}
         </div>
-        <div className="space-y-2 min-w-0">
-          <div className="flex flex-wrap gap-2 items-center">
-            <Pill tone={lvl.tone}>{lvl.label}</Pill>
-            {e.origin === 'demo' && <Pill tone="amber">demo</Pill>}
-            {delta !== null && (
-              <span className={`inline-flex items-center gap-1 text-xs font-black ${delta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {delta >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />} {delta >= 0 ? '+' : ''}{delta} vs. intento anterior
-              </span>
-            )}
-          </div>
-          <p className="text-slate-100 text-sm leading-relaxed">{e.veredicto}</p>
-        </div>
+        <p className="text-4xl font-black text-white leading-none tracking-tight">{lvl.label}</p>
+        {change && (
+          <p className={`inline-flex items-center gap-1 text-xs font-black ${change.up ? 'text-green-400' : change.up === false ? 'text-red-400' : 'text-slate-400'}`}>
+            {change.up ? <TrendingUp size={14} /> : change.up === false ? <TrendingDown size={14} /> : null} {change.text}
+          </p>
+        )}
       </div>
-      <div className="h-2 bg-slate-900 rounded-full overflow-hidden"><div className={`h-full ${BAR[lvl.tone]} transition-all duration-700`} style={{ width: `${e.score}%` }} /></div>
+      <LevelLadder index={lvl.index} />
+      <p className="text-slate-100 text-sm leading-relaxed">{e.veredicto}</p>
+      <p className="text-[11px] text-slate-500">
+        Puntaje de referencia: <b className="text-slate-300">{e.score}/100</b> (rango del nivel: {lvl.min}–{lvl.max}). La cifra exacta puede variar unos puntos si se evalúa de nuevo la misma respuesta; el nivel es lo que cuenta.
+      </p>
       {e.error && <p className="text-[11px] text-amber-400/80 flex gap-2"><AlertCircle size={14} className="shrink-0" /> La IA no respondió ({e.error}); se usó la evaluación local.</p>}
     </div>
   );
@@ -154,7 +174,7 @@ function Comparison({ attempts, moment }) {
     <div className="bg-black/40 border border-slate-800 rounded-[2rem] p-5 space-y-3">
       <p className="text-[10px] font-black uppercase tracking-[0.3em] text-purple-400">Evolución de tus intentos</p>
       <div className="flex flex-wrap gap-2">
-        {attempts.map((a, i) => <Pill key={i} tone={levelFromScore(a.evaluation.score).tone}>Intento {i + 1}: {a.evaluation.score}</Pill>)}
+        {attempts.map((a, i) => <Pill key={i} tone={levelFromScore(a.evaluation.score).tone}>Intento {i + 1}: {levelFromScore(a.evaluation.score).label} · {a.evaluation.score}</Pill>)}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
         {curr.map((c) => {
@@ -299,7 +319,8 @@ function HistoryPanel({ list, onOpen, onDelete }) {
             {p.byMoment.map((m) => (
               <div key={m.id} className="bg-black/40 rounded-2xl p-3">
                 <p className="text-[9px] uppercase font-black tracking-widest text-slate-500">{m.label}</p>
-                <p className="text-white font-black text-lg">{m.avg ?? '—'}</p>
+                <p className="text-white font-black text-sm leading-tight">{m.avg == null ? '—' : levelFromScore(m.avg).label}</p>
+                {m.avg != null && <p className="text-[10px] text-slate-500">promedio {m.avg}/100</p>}
                 <p className="text-[10px] text-slate-600">{m.count} escenario(s)</p>
               </div>
             ))}
@@ -310,7 +331,7 @@ function HistoryPanel({ list, onOpen, onDelete }) {
               <div key={s.id} className="flex items-center gap-3 bg-black/40 rounded-2xl p-3">
                 <button onClick={() => onOpen(s)} className="flex-1 min-w-0 text-left">
                   <p className="text-sm text-white truncate">{s.scenario}</p>
-                  <p className="text-[10px] text-slate-500">{MOMENTS.find((m) => m.id === s.moment)?.label} · {s.attempts.length} intento(s) · mejor {bestScore(s)}/100</p>
+                  <p className="text-[10px] text-slate-500">{MOMENTS.find((m) => m.id === s.moment)?.label} · {s.attempts.length} intento(s) · mejor: {levelFromScore(bestScore(s)).label} ({bestScore(s)})</p>
                 </button>
                 <button onClick={() => onDelete(s.id)} className="text-slate-600 hover:text-red-400 p-2" title="Borrar"><Trash2 size={14} /></button>
               </div>

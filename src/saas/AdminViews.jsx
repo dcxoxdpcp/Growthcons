@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, Save, UserPlus, Trash2, Mail, Users, Gauge, Check } from 'lucide-react';
 import { PACKS } from '../packs/index.js';
 import { PROFILE_FIELDS } from './context.js';
+import { levelFromScore } from '../features/practice/practice.js';
 import { saveProfile, updateOrganization, loadTeam, inviteMember, cancelInvite, removeMember } from './data.js';
 
 const field = 'w-full bg-black border border-slate-800 rounded-2xl p-4 text-base text-white placeholder:text-slate-600 focus:border-blue-500 outline-none resize-none';
@@ -128,14 +129,14 @@ export function TeamView({ org, me, pack }) {
       <div className="overflow-x-auto rounded-[1.5rem] border border-slate-800">
         <table className="w-full text-sm min-w-[640px]">
           <thead className="bg-slate-900 text-[10px] uppercase tracking-widest text-slate-500">
-            <tr><th className="text-left p-3">Persona</th><th className="p-3">Rol</th><th className="p-3">Nota media</th><th className="p-3">Ejercicios</th><th className="p-3">Conversaciones</th><th className="p-3">Última actividad</th><th className="p-3" /></tr>
+            <tr><th className="text-left p-3">Persona</th><th className="p-3">Rol</th><th className="p-3">Nivel medio</th><th className="p-3">Ejercicios</th><th className="p-3">Conversaciones</th><th className="p-3">Última actividad</th><th className="p-3" /></tr>
           </thead>
           <tbody>
             {ranked.map((m) => (
               <tr key={m.user_id} className="border-t border-slate-800">
                 <td className="p-3"><p className="text-white font-bold">{m.full_name || m.email}</p><p className="text-[11px] text-slate-500">{m.email}</p></td>
                 <td className="p-3 text-center text-slate-300">{ROLE_LABEL[m.role]}</td>
-                <td className={`p-3 text-center font-black ${m.avg == null ? 'text-slate-600' : m.avg >= 70 ? 'text-green-400' : m.avg >= 55 ? 'text-amber-400' : 'text-red-400'}`}>{m.avg ?? '—'}</td>
+                <td className={`p-3 text-center font-black ${m.avg == null ? 'text-slate-600' : m.avg >= 70 ? 'text-green-400' : m.avg >= 55 ? 'text-amber-400' : 'text-red-400'}`}>{m.avg == null ? '—' : <>{levelFromScore(m.avg).label} <span className="text-[10px] text-slate-500 font-normal">({m.avg})</span></>}</td>
                 <td className="p-3 text-center text-slate-300">{m.exercisesPassed}/{total}</td>
                 <td className="p-3 text-center text-slate-300">{m.plays ? `${m.wins}/${m.plays} ganadas` : '—'}</td>
                 <td className="p-3 text-center text-slate-400">{ago(m.last)}</td>

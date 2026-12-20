@@ -1,5 +1,6 @@
 // Acceso a datos de la versión para empresas (Supabase). Toda la seguridad está en las reglas RLS.
 import { supabase } from '../lib/supabase.js';
+import { PASS_SCORE } from '../features/practice/practice.js';
 
 const check = ({ data, error }) => {
   if (error) throw new Error(error.message);
@@ -112,7 +113,7 @@ export async function loadTeam(orgId) {
       avg: mine.length ? Math.round(mine.reduce((a, p) => a + p.best_score, 0) / mine.length) : null,
       // Aprobado: nota 70+ en práctica o conversación ganada.
       exercisesPassed: new Set([
-        ...mine.filter((p) => p.exercise_id && p.best_score >= 70).map((p) => p.exercise_id),
+        ...mine.filter((p) => p.exercise_id && p.best_score >= PASS_SCORE).map((p) => p.exercise_id),
         ...plays.filter((r) => r.exercise_id && r.won).map((r) => r.exercise_id),
       ]).size,
       plays: plays.length,

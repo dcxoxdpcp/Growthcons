@@ -53,12 +53,21 @@ export const DISCOVERY_CRITERIA = [
 export const criteriaFor = (moment) =>
   moment === 'objecion' ? OBJECTION_CRITERIA : moment === 'descubrimiento' ? DISCOVERY_CRITERIA : GENERIC_CRITERIA;
 
-export const levelFromScore = (score) =>
-  score >= 85 ? { label: 'Excelente', tone: 'green' }
-  : score >= 70 ? { label: 'Sólida', tone: 'blue' }
-  : score >= 55 ? { label: 'Aceptable', tone: 'amber' }
-  : score >= 35 ? { label: 'Débil', tone: 'orange' }
-  : { label: 'Necesita trabajo', tone: 'red' };
+// El nivel es el resultado principal: la nota exacta puede variar unos puntos entre evaluaciones
+// de la misma respuesta (pruebas con Sonnet: hasta ~10), pero el nivel se mantiene estable.
+export const LEVELS = [
+  { label: 'Necesita trabajo', tone: 'red', min: 0, max: 34 },
+  { label: 'Débil', tone: 'orange', min: 35, max: 54 },
+  { label: 'Aceptable', tone: 'amber', min: 55, max: 69 },
+  { label: 'Sólida', tone: 'blue', min: 70, max: 84 },
+  { label: 'Excelente', tone: 'green', min: 85, max: 100 },
+];
+export const PASS_SCORE = 70; // "Sólida" o más cuenta como ejercicio aprobado.
+
+export const levelFromScore = (score) => {
+  const index = Math.max(0, LEVELS.findLastIndex((l) => (score ?? 0) >= l.min));
+  return { ...LEVELS[index], index };
+};
 
 // Metodologías que mejor encajan por momento (para el modo demo y como pista para la IA).
 const DEFAULT_PICKS = {
